@@ -1,6 +1,6 @@
 # CMPE 300 - Project 2
-# Student 1: [name], [student ID]
-# Student 2: [name], [student ID]
+# 2021400057 Doruk Okur
+# 2024400000 Ege Basat Bağcılar
 
 import argparse
 import sys
