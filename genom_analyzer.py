@@ -103,7 +103,8 @@ def task_pool_worker(comm, motifs):
         counts = fingerprint(clean_sequence(raw), motifs)
         comm.send(counts, dest=0, tag=RESULT)
 
-
+# this function covers both pattern 2 and pattern 3 since it implements n-many independent pipeline 
+# structure where n=1 for pattern 2.
 def pipeline_manager(comm, sequences, motif_count):
     # One pipeline uses ranks 1, 2, 3. The next uses 4, 5, 6, and so on.
     num_pipelines = (comm.Get_size() - 1) // 3
@@ -113,10 +114,15 @@ def pipeline_manager(comm, sequences, motif_count):
     rounds = 0
     start = 0
     for pipe in range(num_pipelines):
+        # size indicates how many sequences will be sent to this pipeline in total
         size = block_size + (1 if pipe < remainder else 0)
         blocks.append(sequences[start:start + size])
+        # if there are too many sequences with not so many pipelines, 
+        # the maximum sequences to be sent to a pipeline in one round is capped to 10.
         chunk_size = max(1, size // 10)
         chunk_sizes.append(chunk_size)
+        # take ceiling(size / chunk_size) so that the last reaminder chunk gets sent.
+        # note that rounds calculation is made for every pipeline because the size differs by one for different pipelines.
         rounds = max(rounds, (size + chunk_size - 1) // chunk_size)
         start += size
 
@@ -146,7 +152,7 @@ def pipeline_worker(comm, rank, motifs):
     #determine pipeline stage of a worker by its rank
     stage = (rank - 1) % 3 + 1
     previous = 0 if stage == 1 else rank - 1
-    # init global output arrays
+    # init output arrays
     tmf = [0] * len(motifs)
     sp = [0] * len(motifs)
     status = MPI.Status()
