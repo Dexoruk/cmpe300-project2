@@ -36,7 +36,9 @@ def read_inputs(seq_path, motif_path):
 def clean_sequence(raw):
     return "".join(base for base in raw.upper() if base in "ACGT")
 
-
+# fingerprint() calculates the fingerprint vector for a given sequence. 
+# This calculation is done by comparing motif strings against n-length substrings 
+# of the sequences where n is the length of the motif string
 def fingerprint(sequence, motifs):
     counts = []
     for motif in motifs:
@@ -63,9 +65,11 @@ def add_fingerprint(counts, tmf, sp):
 
 
 def task_pool_manager(comm, sequences, motif_count):
+    # init global tmf and sp arrays 
     tmf = [0] * motif_count
     sp = [0] * motif_count
     next_seq = 0
+    # give one sequence to each worker, stop when there aren't any left.
     for worker in range(1, comm.Get_size()):
         if next_seq < len(sequences):
             comm.send(sequences[next_seq], dest=worker, tag=WORK)
@@ -75,6 +79,9 @@ def task_pool_manager(comm, sequences, motif_count):
 
     # The reply tells us which worker is free for the next organism.
     status = MPI.Status()
+    # wait for a finished worker and assign the the next sequence if any sequence left to process.
+    # this loop guarantees all sequences will get processed since we receive worker output for len(sequences) times.
+    # next_seq index guarantees no more than len(sequences)-many sequences will get sent to workers.
     for _ in range(len(sequences)):
         counts = comm.recv(source=MPI.ANY_SOURCE, tag=RESULT, status=status)
         worker = status.Get_source()
@@ -136,13 +143,16 @@ def pipeline_manager(comm, sequences, motif_count):
 
 
 def pipeline_worker(comm, rank, motifs):
+    #determine pipeline stage of a worker by its rank
     stage = (rank - 1) % 3 + 1
     previous = 0 if stage == 1 else rank - 1
+    # init global output arrays
     tmf = [0] * len(motifs)
     sp = [0] * len(motifs)
     status = MPI.Status()
 
     while True:
+        # the worker receives the output chunk from the previous stage
         chunk = comm.recv(source=previous, tag=MPI.ANY_TAG, status=status)
         if status.Get_tag() == STOP:
             break
