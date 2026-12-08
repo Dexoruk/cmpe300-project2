@@ -117,8 +117,7 @@ def pipeline_manager(comm, sequences, motif_count):
         # size indicates how many sequences will be sent to this pipeline in total
         size = block_size + (1 if pipe < remainder else 0)
         blocks.append(sequences[start:start + size])
-        # if there are too many sequences with not so many pipelines, 
-        # the maximum sequences to be sent to a pipeline in one round is capped to 10.
+        # Use one tenth of this block per chunk, rounded down to at least one sequence.
         chunk_size = max(1, size // 10)
         chunk_sizes.append(chunk_size)
         # take ceiling(size / chunk_size) so that the last reaminder chunk gets sent.
